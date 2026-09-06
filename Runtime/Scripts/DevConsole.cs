@@ -546,7 +546,7 @@ public class DevConsole : MonoBehaviour
             console_close();
         }
         else {
-	        // TODO seperate logic & repaint actions
+	        // TODO separate logic & repaint actions
 	        draw_console_window(input_event);
         }
     }
@@ -831,6 +831,7 @@ public class DevConsole : MonoBehaviour
 	    
 	    
 	    // input type guide
+	    // TODO can be calculated once when input changes & has text
 	    float input_text_width = Style.console_skin.textField.CalcSize(input_content).x;
 	    Rect input_type_guide = new Rect(input_field_rect);
 	    input_type_guide.x += input_text_width + 2;
@@ -1017,11 +1018,20 @@ public class DevConsole : MonoBehaviour
 	    
 	    
 	    // TODO can be calculated only when changes happen
+	    int longest_hint_idx = -1;
+	    int longest_hint_length = -1;
 	    float width_screen_buffer = Screen.width - WIDTH_SPACING * 2f;
 	    for (int i = 0; i < num_hints_on_screen; i++) {
-		    Vector2 hint_text_size = Style.console_skin.label.CalcSize(hint_content[display_hint_start_idx + i]);
-		    largest_hint_width = Mathf.Clamp(Mathf.Max(hint_text_size.x, largest_hint_width), 0, width_screen_buffer);
+		    int hint_length = hint_content[display_hint_start_idx + i].text.Length;
+		    if (hint_length > longest_hint_length) {
+			    longest_hint_length = hint_length;
+			    longest_hint_idx = display_hint_start_idx + i;
+		    }
 	    }
+	    
+	    Vector2 hint_text_size = Style.console_skin.label.CalcSize(hint_content[longest_hint_idx]);
+	    largest_hint_width = Mathf.Clamp(Mathf.Max(hint_text_size.x, largest_hint_width), 0, width_screen_buffer);
+
 	    
 	    // TODO needs to handle cmd only, next_idx will be old when going from first arg -> cmd selection again
 	    // donno if i even want this 
