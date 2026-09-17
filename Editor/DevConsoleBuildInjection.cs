@@ -1,18 +1,14 @@
-﻿using UnityEditor.Build.Reporting;
+﻿using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace Jerbo.DevConsole {
-    public class DevConsoleBuildInjection : UnityEditor.Build.IProcessSceneWithReport {
+    public class DevConsoleBuildInjection : IProcessSceneWithReport {
         
         const string CONSOLE_NAME = "- Dev Console (Build) -";
         public int callbackOrder => 0;
-        
         public void OnProcessScene(Scene scene, BuildReport report) {
-            if (UnityEditor.BuildPipeline.isBuildingPlayer == false) {
-                return;
-            }
-            
             Debug.Log($"Processing -> {scene.name}, {scene.buildIndex}, {scene.path}");
             if (scene.buildIndex == 0) {
                 DevConsole[] consoles = Object.FindObjectsByType<DevConsole>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -21,13 +17,13 @@ namespace Jerbo.DevConsole {
                     return;
                 }
                 
-                GameObject consoleObject = new (CONSOLE_NAME);
-                DevConsole devConsole = consoleObject.AddComponent<DevConsole>();
+                GameObject console_object = new (CONSOLE_NAME);
+                DevConsole dev_console = console_object.AddComponent<DevConsole>();
                 
                 DevConsoleCache cache = Util.LoadFirstAsset<DevConsoleCache>();
                 DevConsoleStyle style = Util.LoadFirstAsset<DevConsoleStyle>();
                 cache.RebuildCache_Editor();
-                devConsole.assign_refs_for_build(cache, style);
+                dev_console.assign_refs_for_build(cache, style);
                 UnityEditor.EditorUtility.SetDirty(cache);
                 UnityEditor.AssetDatabase.SaveAssetIfDirty(cache);
                 
