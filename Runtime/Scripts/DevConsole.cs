@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -1465,18 +1466,25 @@ public class DevConsole : MonoBehaviour
 		 */
  
 		else if (remaining_segments.Length > 0) {
-			TypeConverter type_converter = TypeDescriptor.GetConverter(arg_type);
-			if (type_converter.CanConvertFrom(typeof(string))) {
-				object string_to_value = null;
-				try {
-					string_to_value = type_converter.ConvertFromString(input[remaining_segments[0].start_idx..remaining_segments[0].end]);
-				}
-				catch (Exception _) { } // ignore errors, idc
-				finally {
-					if (string_to_value != null && has_space_at_index(ref input, remaining_segments[0].end, require_space_after_arg)) {
-						parse_result.next_idx = input.Length;
-						parse_result.valid_args++;
-						arg_value[arg_idx] = string_to_value;
+			if (float.TryParse(input[remaining_segments[0].start_idx..remaining_segments[0].end], NumberStyles.Any, CultureInfo.InvariantCulture, out float parsed_value)) {
+				parse_result.next_idx = input.Length;
+				parse_result.valid_args++;
+				arg_value[arg_idx] = parsed_value;
+			}
+			else {
+				TypeConverter type_converter = TypeDescriptor.GetConverter(arg_type);
+				if (type_converter.CanConvertFrom(typeof(string))) {
+					object string_to_value = null;
+					try {
+						string_to_value = type_converter.ConvertFromString(input[remaining_segments[0].start_idx..remaining_segments[0].end]);
+					}
+					catch (Exception _) { } // ignore errors, idc
+					finally {
+						if (string_to_value != null && has_space_at_index(ref input, remaining_segments[0].end, require_space_after_arg)) {
+							parse_result.next_idx = input.Length;
+							parse_result.valid_args++;
+							arg_value[arg_idx] = string_to_value;
+						}
 					}
 				}
 			}
