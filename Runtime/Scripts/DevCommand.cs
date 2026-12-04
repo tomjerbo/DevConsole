@@ -1,7 +1,10 @@
 ﻿using System;
+using static Jerbo.DevConsole.Util;
 
 namespace Jerbo.DevConsole {
-    
+    /*
+     * Action & UnityEvent works but not 'event action'
+     */
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Field | AttributeTargets.Property | AttributeTargets.Event)]
     public class DevCommand : Attribute {
         public readonly string display_name;
@@ -13,7 +16,8 @@ namespace Jerbo.DevConsole {
         }
 
         public DevCommand(string display_name) {
-            this.display_name = display_name.Replace(" ", string.Empty);
+            this.display_name = display_name;
+            remove_spaces(ref this.display_name);
             close_after_use = true;
         }
 
@@ -22,7 +26,9 @@ namespace Jerbo.DevConsole {
         }
 
         public DevCommand(string display_name, bool close_after_use) {
-            this.display_name = display_name.Replace(" ", string.Empty);
+            this.display_name = display_name;
+            remove_spaces(ref this.display_name);
+            
             this.close_after_use = close_after_use;
         }
     }

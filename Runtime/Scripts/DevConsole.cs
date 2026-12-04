@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -14,6 +15,7 @@ using UnityEngine.Events;
 using Application = UnityEngine.Application;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
+using static Jerbo.DevConsole.Util;
 
 
 
@@ -66,8 +68,8 @@ public class DevConsole : MonoBehaviour
     const string macro_version = nameof(save_version_history.init_history);
     const string history_version = nameof(save_version_macros.init_macro);
     
-    static readonly string path_history_cmd = Path.Combine(Application.persistentDataPath, "DevConsole-CommandHistory.txt");
-    static readonly string path_macro_cmd = Path.Combine(Application.persistentDataPath, "DevConsole-Macros.txt");
+	static string path_history_cmd;
+	static string path_macro_cmd;
     
     const string CONSOLE_INPUT_FIELD_ID = "Console Input Field";
     const int MAX_COMMANDS = 512;
@@ -132,25 +134,11 @@ public class DevConsole : MonoBehaviour
 	    }
     }
     
-    struct string_section {
-	    public int start_idx;
-	    public int length;
-	    public int end => start_idx + length;
-	    public bool found_start => length != 0;
-    }
-    
     struct macro_cmd {
 	    public KeyCode keybind;
 	    public int num_commands;
 	    public bool is_creating_macro;
 	    public string[] cmd_strings;
-    }
-    
-    struct CHAR {
-	    public const char SPACE = ' ';
-	    public const char NEW_LINE = '\n';
-	    public const char TAB = '\t';
-	    public const char SEPARATOR = ';';
     }
     
     enum console_input_state {
@@ -303,6 +291,9 @@ public class DevConsole : MonoBehaviour
         DontDestroyOnLoad(this);
         
         // Cache & Style gets assigned during build step!
+        path_history_cmd = Path.Combine(Application.persistentDataPath, "DevConsole-CommandHistory.txt");
+        path_macro_cmd = Path.Combine(Application.persistentDataPath, "DevConsole-Macros.txt");
+
 #if UNITY_EDITOR
         Cache = UnityEditor.AssetDatabase.LoadAssetAtPath<DevConsoleCache>(DEV_CONSOLE_CACHE_PATH);
         Style = UnityEditor.AssetDatabase.LoadAssetAtPath<DevConsoleStyle>(DEV_CONSOLE_STYLE_PATH);
@@ -341,7 +332,7 @@ public class DevConsole : MonoBehaviour
 		    string[] history_commands = await File.ReadAllLinesAsync(path_history_cmd, destroyCancellationToken);
 		    
 		    // get version
-		    if (Enum.TryParse(history_commands[^1], out save_version_history version)) {
+		    if (history_commands.Length > 0 && Enum.TryParse(history_commands[^1], out save_version_history version)) {
 			    Debug.Log($"history version -> {version}");
 			    
 			    // handle versioning when relevant
@@ -490,7 +481,6 @@ public class DevConsole : MonoBehaviour
      * Console Actions
      */
     
-    
     void console_open() {
         is_console_open = true;
         reset_console_state();
@@ -546,7 +536,7 @@ public class DevConsole : MonoBehaviour
             console_close();
         }
         else {
-	        // TODO seperate logic & repaint actions
+	        // TODO separate logic & repaint actions
 	        draw_console_window(input_event);
         }
     }
@@ -831,6 +821,7 @@ public class DevConsole : MonoBehaviour
 	    
 	    
 	    // input type guide
+	    // TODO can be calculated once when input changes & has text
 	    float input_text_width = Style.console_skin.textField.CalcSize(input_content).x;
 	    Rect input_type_guide = new Rect(input_field_rect);
 	    input_type_guide.x += input_text_width + 2;
@@ -1017,18 +1008,27 @@ public class DevConsole : MonoBehaviour
 	    
 	    
 	    // TODO can be calculated only when changes happen
+	    int longest_hint_idx = -1;
+	    int longest_hint_length = -1;
 	    float width_screen_buffer = Screen.width - WIDTH_SPACING * 2f;
-	    for (int i = 0; i < num_hints_on_screen; i++) {
-		    Vector2 hint_text_size = Style.console_skin.label.CalcSize(hint_content[display_hint_start_idx + i]);
-		    largest_hint_width = Mathf.Clamp(Mathf.Max(hint_text_size.x, largest_hint_width), 0, width_screen_buffer);
+	    for (int idx = 0; idx < num_hints_on_screen; idx++) {
+		    int hint_length = hint_content[display_hint_start_idx + idx].text.Length;
+		    if (hint_length > longest_hint_length) {
+			    longest_hint_length = hint_length;
+			    longest_hint_idx = display_hint_start_idx + idx;
+		    }
 	    }
+	    
+	    Vector2 hint_text_size = Style.console_skin.label.CalcSize(hint_content[longest_hint_idx]);
+	    largest_hint_width = Mathf.Clamp(Mathf.Max(hint_text_size.x, largest_hint_width), 0, width_screen_buffer);
+
 	    
 	    // TODO needs to handle cmd only, next_idx will be old when going from first arg -> cmd selection again
 	    // donno if i even want this 
 	    // Vector2 input_text_size = Style.ConsoleSkin.textField.CalcSize(new GUIContent(console_input_text[..parse_arg_result.next_idx]));
 	    // width_offset = input_text_size.x;
 	    
-	    hint_background_rect = new Rect(input_field_background_rect) {
+	    hint_background_rect = new Rect() {
 		    x = input_field_background_rect.x + width_offset,
 		    y = input_field_background_rect.y - maximum_height - spacing_from_input_rect - vertical_padding * 2,
 		    width = largest_hint_width,
@@ -1067,7 +1067,7 @@ public class DevConsole : MonoBehaviour
 			    GUI.contentColor = Style.color_text_default;
 		    }
 
-		    GUI.Label(hint_rect[idx], hint_content[display_hint_start_idx + idx]);
+		    GUI.Label(hint_rect[idx], hint_content[display_hint_start_idx + idx], Style.console_skin.label);
 	    }
 	}
 
@@ -1173,74 +1173,6 @@ public class DevConsole : MonoBehaviour
 
 	    selected_hint_idx = Mathf.Clamp(selected_hint_idx, -1, parse_arg_result.num_hints-1);
     }
-
-	string_section parse_string_for_section(ref string input_string, int start_idx) {
-		string_section section = new (); 
-		
-		for (int idx = start_idx; idx < input_string.Length; idx++) {
-			if (section.found_start == false && input_string[idx] != CHAR.SPACE) {
-				section.start_idx = idx;
-				section.length++;
-			}
-			else if (section.found_start) {
-				if (input_string[idx] == CHAR.SPACE) {
-					break;
-				}
-
-				section.length++;
-			}
-		}
-
-		return section;
-	}
-
-	string_section[] parse_string_for_remaining_sections(ref string input_string, int start_idx) {
-
-		int next_idx = start_idx;
-		int section_count = count_sections_in_string(ref input_string, start_idx);
-		string_section[] sections = new string_section[section_count];
-	    
-		for (int idx = 0; idx < section_count; idx++) {
-			sections[idx] = parse_string_for_section(ref input_string, next_idx);
-			next_idx = sections[idx].end;
-		}
-
-		return sections;
-	}
-
-
-	int count_sections_in_string(ref string input_string, int start_idx) {
-		int count = 0;
-		int next_idx = start_idx;
-
-		while (next_idx < input_string.Length) {
-			string_section section = new ();
-			
-			for (int idx = next_idx; idx < input_string.Length; idx++) {
-				if (section.found_start == false && input_string[idx] != CHAR.SPACE) {
-					section.start_idx = idx;
-					section.length++;
-				}
-				else if (section.found_start) {
-					if (input_string[idx] == CHAR.SPACE) {
-						break;
-					}
-			
-					section.length++;
-				}
-			}
-
-			if (section.found_start) {
-				next_idx = section.end;
-				count++;
-			}
-			else {
-				break;
-			}
-		}
-
-		return count;
-	}
     
 	
 	int parse_for_command(ref string input, ref string_section section, dev_command[] commands, int num_commands) {
@@ -1534,18 +1466,25 @@ public class DevConsole : MonoBehaviour
 		 */
  
 		else if (remaining_segments.Length > 0) {
-			TypeConverter type_converter = TypeDescriptor.GetConverter(arg_type);
-			if (type_converter.CanConvertFrom(typeof(string))) {
-				object string_to_value = null;
-				try {
-					string_to_value = type_converter.ConvertFromString(input[remaining_segments[0].start_idx..remaining_segments[0].end]);
-				}
-				catch (Exception _) { } // ignore errors, idc
-				finally {
-					if (string_to_value != null && has_space_at_index(ref input, remaining_segments[0].end, require_space_after_arg)) {
-						parse_result.next_idx = input.Length;
-						parse_result.valid_args++;
-						arg_value[arg_idx] = string_to_value;
+			if (float.TryParse(input[remaining_segments[0].start_idx..remaining_segments[0].end], NumberStyles.Any, CultureInfo.InvariantCulture, out float parsed_value)) {
+				parse_result.next_idx = input.Length;
+				parse_result.valid_args++;
+				arg_value[arg_idx] = parsed_value;
+			}
+			else {
+				TypeConverter type_converter = TypeDescriptor.GetConverter(arg_type);
+				if (type_converter.CanConvertFrom(typeof(string))) {
+					object string_to_value = null;
+					try {
+						string_to_value = type_converter.ConvertFromString(input[remaining_segments[0].start_idx..remaining_segments[0].end]);
+					}
+					catch (Exception _) { } // ignore errors, idc
+					finally {
+						if (string_to_value != null && has_space_at_index(ref input, remaining_segments[0].end, require_space_after_arg)) {
+							parse_result.next_idx = input.Length;
+							parse_result.valid_args++;
+							arg_value[arg_idx] = string_to_value;
+						}
 					}
 				}
 			}
@@ -1572,19 +1511,6 @@ public class DevConsole : MonoBehaviour
 		}
 		input = text_builder.ToString();
 	}
-    
-	int first_character_idx(ref string input) {
-		int first_char = 0;
-		for (int idx = 0; idx < input.Length; idx++) {
-			if (input[idx] != CHAR.SPACE) {
-				first_char = idx;
-				break;
-			}
-		}
-
-		return first_char;
-	}
-	
 	
     }
 }
