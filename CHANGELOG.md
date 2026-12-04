@@ -1,3 +1,10 @@
+## [2.0.8](https://github.com/tomjerbo/DevConsole/compare/v2.0.7...v2.0.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* moved stuff into util, fixed history names containing illegal chars, changed colors to work better in builds ([433952d](https://github.com/tomjerbo/DevConsole/commit/433952d97dfd23176400b80d6950bf3aa9170471))
+
 ## [2.0.7](https://github.com/tomjerbo/DevConsole/compare/v2.0.6...v2.0.7) (2026-08-19)
 
 
