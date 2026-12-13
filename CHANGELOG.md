@@ -1,3 +1,10 @@
+## [2.0.9](https://github.com/tomjerbo/DevConsole/compare/v2.0.8...v2.0.9) (2026-12-13)
+
+
+### Bug Fixes
+
+* wrong next index for certain args ([69edf9c](https://github.com/tomjerbo/DevConsole/commit/69edf9cb8287d92b7707cbfa4549d8445188386e))
+
 ## [2.0.8](https://github.com/tomjerbo/DevConsole/compare/v2.0.7...v2.0.8) (2026-12-04)
 
 
